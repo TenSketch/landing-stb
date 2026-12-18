@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'public', 'src', 'customer-app.js');
+const source = fs.readFileSync(file, 'utf8');
+assert.match(source, /async function openBookingsModal\(\)/);
+assert.match(source, /aria-labelledby.*trip-dashboard-title/);
+assert.match(source, /data-trip-filter="upcoming"/);
+assert.match(source, /data-trip-filter="past"/);
+assert.match(source, /timeZone: 'Asia\/Singapore'/);
+assert.match(source, /const stepLabels = \[/);
+assert.match(source, /await api\('\/customer\/bookings'\)/);
+assert.match(source, /escapeHtml\(b\.pickup/);
+assert.match(source, /No advance payment/);
+console.log('Customer trip dashboard regression tests passed');

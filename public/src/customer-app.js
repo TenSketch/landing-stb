@@ -179,28 +179,131 @@
   }
 
   async function openBookingsModal() {
-    const data = await api('/customer/bookings');
+    const previousFocus = document.activeElement;
     const modal = document.createElement('div');
-    modal.className = 'fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 stb-bookings-modal';
-    const rows = data.bookings?.length ? data.bookings.map(b => `
-      <tr class="border-b border-[#E8E4DE]">
-        <td class="py-3 px-2 font-bold">${escapeHtml(b.voucher_code)}</td>
-        <td class="py-3 px-2">${escapeHtml(b.pickup)}${b.destination ? ` → ${escapeHtml(b.destination)}` : ''}</td>
-        <td class="py-3 px-2">${b.date_time ? new Date(b.date_time).toLocaleString() : '-'}</td>
-        <td class="py-3 px-2"><span class="inline-block px-2 py-1 rounded-full text-xs font-bold ${statusClass(b.status)}">${(b.status || 'PENDING').replace(/_/g, ' ')}</span></td>
-      </tr>`).join('') : '<tr><td colspan="4" class="py-8 text-center text-gray-500">No bookings yet.</td></tr>';
+    modal.className = 'fixed inset-0 z-[70] bg-[#F8F6F2] overflow-y-auto stb-bookings-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'trip-dashboard-title');
     modal.innerHTML = `
-      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[80vh] overflow-y-auto p-6 relative">
-        <button class="absolute top-4 right-4 text-gray-500 hover:text-black" id="close-bookings"><span class="material-symbols-outlined">close</span></button>
-        <h2 class="font-display text-xl font-bold mb-4">My Bookings</h2>
-        <table class="w-full text-sm">
-          <thead><tr class="text-left text-xs uppercase text-gray-500 border-b border-[#E8E4DE]"><th class="py-2">Ref</th><th class="py-2">Route</th><th class="py-2">Date/Time</th><th class="py-2">Status</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
+      <div class="max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-12">
+        <header class="flex items-center justify-between gap-4 mb-6">
+          <div><p class="text-xs font-bold uppercase text-[#E31E24] mb-1">Singapore Tour Booking</p>
+            <h2 id="trip-dashboard-title" class="font-display text-3xl font-bold text-[#242424]">My Trips</h2>
+            <p class="text-sm text-gray-600">Track your advance booking requests and confirmed rides.</p></div>
+          <button type="button" id="close-bookings" class="p-3 rounded-xl bg-white border" aria-label="Close my trips">
+            <span class="material-symbols-outlined">close</span></button>
+        </header>
+        <div class="flex items-center justify-between gap-2 flex-wrap mb-5">
+          <div class="flex gap-2" role="group" aria-label="Filter trips">
+            <button type="button" data-trip-filter="all" class="trip-filter bg-[#E31E24] text-white rounded-xl px-4 py-2 text-sm font-bold" aria-pressed="true">All</button>
+            <button type="button" data-trip-filter="upcoming" class="trip-filter bg-white rounded-xl px-4 py-2 text-sm font-bold" aria-pressed="false">Upcoming</button>
+            <button type="button" data-trip-filter="past" class="trip-filter bg-white rounded-xl px-4 py-2 text-sm font-bold" aria-pressed="false">Past</button>
+          </div>
+          <button type="button" id="refresh-trips" class="text-sm font-bold underline">Refresh status</button>
+        </div>
+        <div id="trip-list" aria-live="polite">Loading your trips…</div>
+        <div class="mt-8 flex gap-4 flex-wrap">
+          <a href="/#booking-widget-container" id="book-another-trip" class="inline-flex bg-[#E31E24] text-white font-bold rounded-xl px-5 py-3">Plan another trip</a>
+          <p class="text-sm text-gray-600 self-center">No advance payment. Our team confirms availability manually.</p>
+        </div>
       </div>`;
     document.body.appendChild(modal);
-    $('#close-bookings').addEventListener('click', () => modal.remove());
-    modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+    let bookings = [];
+    let filter = 'all';
+    const close = () => {
+      modal.remove();
+      if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
+    };
+    const formatDate = value => {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? 'Date to be confirmed' :
+        new Intl.DateTimeFormat('en-SG', { timeZone: 'Asia/Singapore',
+          day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date) + ' SGT';
+    };
+    const isPast = b => ['COMPLETED','CANCELLED','NO_SHOW'].includes(b.status) ||
+      (b.date_time && !Number.isNaN(new Date(b.date_time).getTime()) && new Date(b.date_time).getTime() < Date.now());
+    const stepLabels = ['Requested', 'Confirmed', 'Driver assigned', 'Pickup', 'Completed'];
+    const stepIndex = status => {
+      if (status === 'COMPLETED') return 4;
+      if (['ARRIVED','DRIVER_EN_ROUTE','IN_PROGRESS'].includes(status)) return 3;
+      if (status === 'ASSIGNED') return 2;
+      if (status === 'CONFIRMED') return 1;
+      return 0;
+    };
+    const render = () => {
+      const list = modal.querySelector('#trip-list');
+      const visible = bookings.filter(b => filter === 'all' || (filter === 'past' ? isPast(b) : !isPast(b)));
+      if (!visible.length) {
+        list.innerHTML = '<div class="bg-white border rounded-2xl p-8 text-center"><p class="font-bold">No trips in this category</p><p class="text-sm text-gray-600 mt-2">Your booking inquiries will appear here when you are signed in.</p></div>';
+        return;
+      }
+      list.innerHTML = visible.map(b => {
+        const status = b.status || 'PENDING';
+        const cancelled = status === 'CANCELLED' || status === 'NO_SHOW';
+        const level = stepIndex(status);
+        const ref = escapeHtml(b.voucher_code || b.voucherCode || '—');
+        const route = escapeHtml(b.pickup || 'Pickup pending') +
+          (b.destination ? ' → ' + escapeHtml(b.destination) : '');
+        const steps = cancelled
+          ? '<p class="text-sm font-bold text-red-700">This request was cancelled or marked as a no-show.</p>'
+          : `<ol class="flex flex-wrap gap-2" aria-label="Booking progress">${stepLabels.map((label, i) =>
+            `<li class="text-xs rounded-full px-3 py-1 ${i <= level ? 'bg-green-100 text-green-800' : 'bg-stone-100 text-gray-500'}">${label}</li>`
+          ).join('')}</ol>`;
+        const driver = b.driver_name
+          ? `<p class="mt-3 text-sm"><strong>Driver:</strong> ${escapeHtml(b.driver_name)}${b.driver_phone ? ' · ' + escapeHtml(b.driver_phone) : ''}${b.driver_plate ? ' · ' + escapeHtml(b.driver_plate) : ''}</p>`
+          : '<p class="mt-3 text-sm text-gray-600">Driver information will appear after assignment.</p>';
+        return `<article class="bg-white border border-[#E8E4DE] rounded-2xl p-5 mb-4 shadow-sm">
+          <div class="flex justify-between items-start gap-3 flex-wrap">
+            <div><p class="text-xs text-gray-500 font-bold">Booking ${ref}</p>
+              <h3 class="text-lg font-bold mt-1">${route}</h3>
+              <p class="text-sm text-gray-600 mt-1">${formatDate(b.date_time)} · ${escapeHtml(b.vehicle || 'Vehicle pending')}</p></div>
+            <span class="inline-block px-3 py-1 rounded-full text-xs font-bold ${statusClass(status)}">${escapeHtml(status.replace(/_/g, ' '))}</span>
+          </div>
+          <div class="mt-4">${steps}</div>
+          ${!cancelled ? driver : ''}
+          <details class="mt-4 border-t pt-3">
+            <summary class="cursor-pointer text-sm font-bold text-[#E31E24]">Booking details</summary>
+            <div class="text-sm mt-3 space-y-1">
+              <p><strong>Service:</strong> ${escapeHtml(b.booking_type || 'Transport inquiry')}</p>
+              <p><strong>Fare:</strong> ${escapeHtml(b.fare || 'Pending dispatch quote')} (subject to confirmation)</p>
+              <p><strong>Payment:</strong> After service · no prepayment</p>
+              ${b.flight_no ? `<p><strong>Flight:</strong> ${escapeHtml(b.flight_no)}</p>` : ''}
+            </div>
+          </details>
+        </article>`;
+      }).join('');
+    };
+    const refresh = async () => {
+      const list = modal.querySelector('#trip-list');
+      list.textContent = 'Checking latest trip status…';
+      try {
+        const data = await api('/customer/bookings');
+        bookings = Array.isArray(data.bookings) ? data.bookings : [];
+        render();
+      } catch (err) {
+        list.textContent = 'Could not load your trips: ' + err.message;
+      }
+    };
+    modal.querySelector('#close-bookings').addEventListener('click', close);
+    modal.querySelector('#refresh-trips').addEventListener('click', refresh);
+    modal.querySelector('#book-another-trip').addEventListener('click', close);
+    modal.querySelectorAll('.trip-filter').forEach(button => {
+      button.addEventListener('click', () => {
+        filter = button.dataset.tripFilter;
+        modal.querySelectorAll('.trip-filter').forEach(btn => {
+          const active = btn === button;
+          btn.setAttribute('aria-pressed', String(active));
+          btn.classList.toggle('bg-[#E31E24]', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('bg-white', !active);
+        });
+        render();
+      });
+    });
+    modal.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    modal.querySelector('#close-bookings').focus();
+    await refresh();
   }
 
   function statusClass(status) {
