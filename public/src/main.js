@@ -2270,25 +2270,34 @@ function renderFleetCards(category = 'all') {
   });
 }
 
+// Text from admin content blocks must never execute as HTML on public pages.
+function contentText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
 async function initServiceGrid() {
   try {
     const res = await fetch('/src/services.json');
     SERVICES = await res.json();
-    // If DB content blocks contain service.* entries, override SERVICES with those.
-    document.addEventListener('dynamicContentLoaded', () => {
-      const db = window.__DB_CONTENT || [];
-      const dbServices = db.filter(b => b.category === 'service');
-      if (dbServices.length > 0) {
-        SERVICES = dbServices.map(b => ({
-          id: b.block_key.replace(/^service\./, ''),
-          icon: b.icon || 'directions_car',
-          title: b.title || '',
-          priceSGD: (b.meta_json && b.meta_json.priceSGD) || 0
-        }));
-        renderServiceGrid();
-        initServiceCarousel();
-      }
-    });
+    // Apply authoritative admin content whether it loaded before or after services.json.
+    const applyServices = () => {
+      const db = window.__DB_CONTENT;
+      if (!Array.isArray(db)) return;
+      SERVICES = db.filter(b => b.category === 'service').map(b => ({
+        id: b.block_key.replace(/^service\./, ''),
+        icon: b.icon || 'directions_car',
+        title: b.title || '',
+        priceSGD: Number(b.meta_json?.priceSGD || 0)
+      }));
+      renderServiceGrid();
+      initServiceCarousel();
+    };
+    document.addEventListener('dynamicContentLoaded', applyServices);
+    if (Array.isArray(window.__DB_CONTENT)) {
+      applyServices();
+      return;
+    }
     renderServiceGrid();
     initServiceCarousel();
   } catch (err) {
@@ -2296,7 +2305,9 @@ async function initServiceGrid() {
   }
 }
 
+let serviceCarouselInterval = null;
 function initServiceCarousel() {
+  if (serviceCarouselInterval) clearInterval(serviceCarouselInterval);
   const grid = $('#service-grid');
   if (!grid || window.innerWidth >= 768) return; // Only on mobile/tab
 
@@ -2350,6 +2361,7 @@ function initServiceCarousel() {
   };
 
   scrollInterval = setInterval(scrollNext, 3000);
+  serviceCarouselInterval = scrollInterval;
 
   // Pause on user interaction
   grid.addEventListener('touchstart', () => isPaused = true, { passive: true });
@@ -2364,16 +2376,16 @@ function renderServiceGrid() {
   if (!grid) return;
 
   grid.innerHTML = SERVICES.map((s, i) => `
-    <article class="service-card flex flex-col items-center text-center p-3" data-testid="service-card-${s.id}">
+    <article class="service-card flex flex-col items-center text-center p-3" data-testid="service-card-${contentText(s.id)}">
       <div class="service-card-icon mb-1.5">
-        <span class="material-symbols-outlined fill-1">${s.icon}</span>
+        <span class="material-symbols-outlined fill-1">${contentText(s.icon)}</span>
       </div>
-      <h3 class="service-card-title mb-1.5">${s.title}</h3>
+      <h3 class="service-card-title mb-1.5">${contentText(s.title)}</h3>
       <div class="mt-auto flex flex-col items-center">
         <div class="service-card-price-label">From</div>
         <div class="service-card-price">${formatCurrency(s.priceSGD)}${s.id === 'hourly_disposal' ? '<span class="price-suffix">/hr</span>' : ''}</div>
       </div>
-      <button class="srv-book-btn mt-2 flex items-center justify-center gap-1" data-service="${s.id}" data-testid="srv-book-${s.id}">
+      <button class="srv-book-btn mt-2 flex items-center justify-center gap-1" data-service="${contentText(s.id)}" data-testid="srv-book-${s.id}">
         Book
       </button>
     </article>
@@ -2437,10 +2449,10 @@ function initFAQSection() {
     container.innerHTML = filtered.map((f, i) => `
       <div class="faq-item ${i === 0 ? 'open' : ''}">
         <button type="button" class="faq-trigger">
-          <span>${f.question}</span>
+          <span>${contentText(f.question)}</span>
           <span class="faq-icon material-symbols-outlined">expand_more</span>
         </button>
-        <div class="faq-answer">${f.answer}</div>
+        <div class="faq-answer">${contentText(f.answer)}</div>
       </div>
     `).join('');
 
@@ -2473,10 +2485,10 @@ function initFAQSection() {
   document.addEventListener('dynamicContentLoaded', () => {
     const db = window.__DB_CONTENT || [];
     const dbFaqs = db.filter(b => b.category === 'faq' && b.is_active !== false);
-    if (dbFaqs.length > 0) {
+    if (Array.isArray(window.__DB_CONTENT)) {
       // Map DB block to FAQ shape; meta_json.cat defaults to 'misc'
       window.__DB_FAQS = dbFaqs.map(b => ({
-        cat: (b.meta_json && b.meta_json.cat) || 'misc',
+        cat: (b.meta_json && b.meta_json.cat) || ({ 'faq.booking':'booking', 'faq.payment':'pricing', 'faq.cancel':'booking', 'faq.fleet':'vehicles', 'faq.flight':'airport', 'faq.childseat':'vehicles' }[b.block_key] || 'misc'),
         question: b.title,
         answer: b.body
       }));

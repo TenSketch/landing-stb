@@ -31,6 +31,35 @@
     }
   }
 
+  // Content blocks are the admin's authoritative copy for the hero and footer.
+  // Never interpret editable text as HTML, and validate image URLs before use.
+  async function loadPageContent() {
+    try {
+      const data = await api('/content');
+      if (!Array.isArray(data.blocks)) return;
+      const hero = data.blocks.find(b => b.category === 'hero' && b.block_key === 'hero.main');
+      if (hero) {
+        const title = $('#hero-headline');
+        const subtitle = $('#hero-subtitle');
+        const image = $('#hero-bg-image');
+        if (title && hero.title) title.textContent = hero.title;
+        if (subtitle && hero.body) subtitle.textContent = hero.body;
+        if (image && hero.image_url) {
+          try {
+            const url = new URL(hero.image_url, window.location.origin);
+            if (url.protocol === 'https:' || (url.protocol === 'http:' && url.origin === window.location.origin)) {
+              image.src = url.href;
+            }
+          } catch (_) {}
+        }
+      }
+      const footer = data.blocks.find(b => b.category === 'footer' && b.block_key === 'footer.main');
+      if (footer && $('#footer-description')) $('#footer-description').textContent = footer.body || footer.title || '';
+    } catch (e) {
+      console.warn('[CustomerApp] editable page content unavailable:', e.message);
+    }
+  }
+
   function applyDynamicContent() {
     const brand = appConfig.brand || {};
     const content = appConfig.content || {};
@@ -255,6 +284,7 @@
   function init() {
     bindAccountMenu();
     loadConfig();
+    loadPageContent();
     loadSession();
     registerServiceWorker();
   }
