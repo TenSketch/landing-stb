@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const js = fs.readFileSync(path.join(root, 'public/src/main.js'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
+assert.match(js, /state\.pricingRates\?\.\[selectedVehicle\]\?\.hourlyRate/);
+assert.match(js, /state\.pricingRates\?\.\[selectedVehicle\]\?\.dailyRate/);
+assert.match(js, /Pending Dispatch Quote/);
+assert.doesNotMatch(js, /const dailyRate = is4Seater \?/);
+assert.doesNotMatch(js, /const hourlyRate = is4Seater \?/);
+assert.match(js, /date-display-input/);
+assert.doesNotMatch(js, /\$\('#input-date'\)/);
+assert.doesNotMatch(html, /Based on 2,140\+ reviews/);
+assert.doesNotMatch(js, /const REVIEWS = \[/);
+assert.match(html, /Book transport in advance/);
+console.log('Fare and trust UX static checks passed');
