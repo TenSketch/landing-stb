@@ -2137,6 +2137,20 @@ function getVehicles() {
   return Array.isArray(window.__DB_VEHICLES) ? window.__DB_VEHICLES : [];
 }
 
+// Admin-editable content must be text/validated image URLs, never raw HTML.
+function fleetText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+function fleetImage(value) {
+  try {
+    const url = new URL(String(value || ''), window.location.origin);
+    if (url.protocol === 'https:' || (url.protocol === 'http:' && url.origin === window.location.origin))
+      return url.href;
+  } catch (_) {}
+  return '/stb-logo.png';
+}
+
 function getPreferredVehicle() {
   return state.selectedVehicleId
     ? getVehicles().find(v => v.id === state.selectedVehicleId) || null
@@ -2161,18 +2175,19 @@ function showVehicleSpecs(vid) {
   if (content) {
     content.innerHTML = `
       <div class="p-6 sm:p-8 space-y-6">
-        <div class="relative h-48 sm:h-64 rounded-2xl overflow-hidden bg-cover bg-center" style="background-image: url('${v.image}')">
+        <div class="relative h-48 sm:h-64 rounded-2xl overflow-hidden">
+          <img src="${fleetText(fleetImage(v.image))}" alt="${fleetText(v.name)}" class="w-full h-full object-cover">
           <div class="absolute bottom-2 right-2 bg-stone-900/75 backdrop-blur-[2px] text-[0.52rem] font-bold text-white px-2 py-0.5 rounded-md leading-tight text-center">
             Representative vehicle · Subject to availability
           </div>
         </div>
         <div>
           <div class="flex items-center gap-2 mb-1.5">
-            <span class="bg-stb-red text-white text-[0.62rem] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">${v.tag || 'Luxury'}</span>
-            <span class="text-xs text-stone-500 font-bold uppercase tracking-wider">${v.category}</span>
+            <span class="bg-stb-red text-white text-[0.62rem] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">${fleetText(v.tag || 'Luxury')}</span>
+            <span class="text-xs text-stone-500 font-bold uppercase tracking-wider">${fleetText(v.category)}</span>
           </div>
-          <h3 class="font-display font-bold text-2xl text-stb-charcoal">${v.fullName}</h3>
-          <p class="text-sm text-stone-500 mt-2 leading-relaxed">${v.description}</p>
+          <h3 class="font-display font-bold text-2xl text-stb-charcoal">${fleetText(v.fullName)}</h3>
+          <p class="text-sm text-stone-500 mt-2 leading-relaxed">${fleetText(v.description)}</p>
         </div>
 
         <div class="grid grid-cols-2 gap-4 border-t border-b border-stone-200/80 py-4 text-xs font-semibold">
@@ -2200,7 +2215,7 @@ function showVehicleSpecs(vid) {
             ${v.features.map(f => `
               <div class="flex items-center gap-2">
                 <span class="material-symbols-outlined text-stb-gold-dark text-base">check_circle</span>
-                <span>${f}</span>
+                <span>${fleetText(f)}</span>
               </div>
             `).join('')}
           </div>
@@ -2208,7 +2223,7 @@ function showVehicleSpecs(vid) {
 
         <div class="pt-2">
           <button type="button" id="modal-book-vehicle" class="w-full btn-primary py-3 font-bold text-sm text-white bg-stb-red rounded-xl shadow-md">
-            Book ${v.name}
+            Book ${fleetText(v.name)}
           </button>
         </div>
       </div>
@@ -2238,17 +2253,17 @@ function renderFleetCards(category = 'all') {
     : source.filter((v) => v.category === category);
 
   container.innerHTML = filtered.map((v) => `
-    <article class="fleet-card" data-testid="fleet-card-${v.id}">
+    <article class="fleet-card" data-testid="fleet-card-${fleetText(v.id)}">
       <div class="fleet-img-wrap">
-        <img src="${v.image}" alt="${v.name}" onerror="this.src='${v.fallback}'" />
+        <img src="${fleetText(fleetImage(v.image))}" alt="${fleetText(v.name)}" data-fallback="${fleetText(fleetImage(v.fallback))}" />
         <span class="fleet-tag ${v.tagStyle === 'gold' ? 'gold' : ''}">${v.tag || ''}</span>
         <div class="absolute bottom-2 right-2 bg-stone-900/75 backdrop-blur-[2px] text-[0.52rem] font-bold text-white px-2 py-0.5 rounded-md leading-tight text-center z-10">
           Representative vehicle · Subject to availability
         </div>
       </div>
       <div class="fleet-body">
-        <h3 class="fleet-title">${v.fullName}</h3>
-        <p class="fleet-desc">${v.description}</p>
+        <h3 class="fleet-title">${fleetText(v.fullName)}</h3>
+        <p class="fleet-desc">${fleetText(v.description)}</p>
         
         <div class="fleet-stats">
           <div class="fleet-stat">
@@ -2265,7 +2280,7 @@ function renderFleetCards(category = 'all') {
           ${v.features.slice(0, 3).map((f) => `
             <div class="fleet-feature">
               <span class="material-symbols-outlined">check_circle</span>
-              <span>${f}</span>
+              <span>${fleetText(f)}</span>
             </div>
           `).join('')}
         </div>
@@ -2276,10 +2291,10 @@ function renderFleetCards(category = 'all') {
             <div class="fleet-price">${formatCurrency(v.baseFareSGD)}</div>
           </div>
           <div class="flex gap-2">
-            <button type="button" class="btn-ghost show-specs-btn px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-200" data-vid="${v.id}">
+            <button type="button" class="btn-ghost show-specs-btn px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-200" data-vid="${fleetText(v.id)}">
               Specs
             </button>
-            <button type="button" class="btn-primary select-fleet-btn px-4 py-1.5 text-xs font-bold rounded-lg text-white bg-stb-red" data-vid="${v.id}">
+            <button type="button" class="btn-primary select-fleet-btn px-4 py-1.5 text-xs font-bold rounded-lg text-white bg-stb-red" data-vid="${fleetText(v.id)}">
               Book
             </button>
           </div>
@@ -2287,6 +2302,14 @@ function renderFleetCards(category = 'all') {
       </div>
     </article>
   `).join('');
+
+  container.querySelectorAll('.fleet-img-wrap img').forEach(img => {
+    img.addEventListener('error', () => {
+      if (img.dataset.fallbackUsed) return;
+      img.dataset.fallbackUsed = '1';
+      img.src = img.dataset.fallback || '/stb-logo.png';
+    });
+  });
 
   container.querySelectorAll('.select-fleet-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
