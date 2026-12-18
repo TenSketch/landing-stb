@@ -2270,6 +2270,12 @@ function renderFleetCards(category = 'all') {
   });
 }
 
+// Text from admin content blocks must never execute as HTML on public pages.
+function contentText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
 async function initServiceGrid() {
   try {
     const res = await fetch('/src/services.json');
@@ -2370,16 +2376,16 @@ function renderServiceGrid() {
   if (!grid) return;
 
   grid.innerHTML = SERVICES.map((s, i) => `
-    <article class="service-card flex flex-col items-center text-center p-3" data-testid="service-card-${s.id}">
+    <article class="service-card flex flex-col items-center text-center p-3" data-testid="service-card-${contentText(s.id)}">
       <div class="service-card-icon mb-1.5">
-        <span class="material-symbols-outlined fill-1">${s.icon}</span>
+        <span class="material-symbols-outlined fill-1">${contentText(s.icon)}</span>
       </div>
-      <h3 class="service-card-title mb-1.5">${s.title}</h3>
+      <h3 class="service-card-title mb-1.5">${contentText(s.title)}</h3>
       <div class="mt-auto flex flex-col items-center">
         <div class="service-card-price-label">From</div>
         <div class="service-card-price">${formatCurrency(s.priceSGD)}${s.id === 'hourly_disposal' ? '<span class="price-suffix">/hr</span>' : ''}</div>
       </div>
-      <button class="srv-book-btn mt-2 flex items-center justify-center gap-1" data-service="${s.id}" data-testid="srv-book-${s.id}">
+      <button class="srv-book-btn mt-2 flex items-center justify-center gap-1" data-service="${contentText(s.id)}" data-testid="srv-book-${s.id}">
         Book
       </button>
     </article>
@@ -2443,10 +2449,10 @@ function initFAQSection() {
     container.innerHTML = filtered.map((f, i) => `
       <div class="faq-item ${i === 0 ? 'open' : ''}">
         <button type="button" class="faq-trigger">
-          <span>${f.question}</span>
+          <span>${contentText(f.question)}</span>
           <span class="faq-icon material-symbols-outlined">expand_more</span>
         </button>
-        <div class="faq-answer">${f.answer}</div>
+        <div class="faq-answer">${contentText(f.answer)}</div>
       </div>
     `).join('');
 
