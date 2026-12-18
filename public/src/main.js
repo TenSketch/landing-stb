@@ -1440,12 +1440,12 @@ function showReviewView() {
   const breakValTotal = $('#breakdown-val-total');
 
   if (state.tripMode === 'one_way') {
-    const rawFare = (state.calculatedFares && state.calculatedFares[selectedVehicle]) || (is4Seater ? 40.0 : 45.0);
+    const rawFare = Number(state.calculatedFares?.[selectedVehicle] || 0);
     const roundedFare = Math.round(rawFare);
     const rounding = roundedFare - rawFare;
 
-    const baseFare = is4Seater ? 40.0 : 45.0;
-    const perKmRate = is4Seater ? 2.2 : 2.5;
+    const baseFare = Number(state.pricingRates?.[selectedVehicle]?.baseFare || 0);
+    const perKmRate = Number(state.pricingRates?.[selectedVehicle]?.perKmRate || 0);
     const distanceKm = state.distanceKm || 0.0;
     const distanceFare = distanceKm * perKmRate;
 
@@ -1489,8 +1489,8 @@ function showReviewView() {
     const hours = Number(state.hourlyDuration) || 4;
     state.hourlyDuration = hours;
 
-    const hourlyRate = is4Seater ? 60.0 : 65.0;
-    const totalFare = hours * hourlyRate;
+    const hourlyRate = Number(state.pricingRates?.[selectedVehicle]?.hourlyRate || 0);
+    const totalFare = Number(state.calculatedFares?.[selectedVehicle] || 0);
 
     // 3-Stat Card Labels & Values
     if (statLbl1) statLbl1.textContent = 'Duration';
@@ -1523,8 +1523,8 @@ function showReviewView() {
     const days = Number(state.dailyDuration) || 1;
     state.dailyDuration = days;
 
-    const dailyRate = is4Seater ? 450.0 : 500.0;
-    const totalFare = days * dailyRate;
+    const dailyRate = Number(state.pricingRates?.[selectedVehicle]?.dailyRate || 0);
+    const totalFare = Number(state.calculatedFares?.[selectedVehicle] || 0);
 
     // 3-Stat Card Labels & Values
     if (statLbl1) statLbl1.textContent = 'Charter Days';
@@ -1552,6 +1552,19 @@ function showReviewView() {
     if (breakValSubtotal) breakValSubtotal.textContent = formatCurrency(totalFare);
     if (breakValRounding) breakValRounding.textContent = 'S$0.00';
     if (breakValTotal) breakValTotal.textContent = formatCurrency(totalFare);
+  }
+
+  // A failed estimate must never show an invented minimum or S$0 fare.
+  const estimatedFare = Number(state.calculatedFares?.[selectedVehicle]);
+  if (!Number.isFinite(estimatedFare) || estimatedFare <= 0) {
+    if (fareValEl) fareValEl.textContent = 'Pending dispatch quote';
+    if (statSub3) statSub3.textContent = 'Price confirmed by our Singapore team';
+    if (breakValBase) breakValBase.textContent = '—';
+    if (breakValDist) breakValDist.textContent = '—';
+    if (breakValSubtotal) breakValSubtotal.textContent = 'Pending';
+    if (breakValRounding) breakValRounding.textContent = '—';
+    if (breakValTotal) breakValTotal.textContent = 'Pending dispatch quote';
+    if (state.tripMode !== 'one_way' && statDurEl) statDurEl.textContent = 'Pending rate';
   }
 
   // Tolls Badge dynamically based on current configuration
@@ -1807,27 +1820,11 @@ async function handleBookingSubmit() {
   let serverVoucherCode = '';
   let submissionErrorMessage = 'We could not confirm your booking. Please retry with the same details.';
 
-  let submitVehicle = state.selectedSimpleVehicle || '4-Seater';
-  let submitFare = 'Pending Quote';
-  const is4S = submitVehicle === '4-Seater';
-
-  if (state.tripMode === 'one_way') {
-    if (state.calculatedFares && state.calculatedFares[submitVehicle]) {
-      const amt = state.calculatedFares[submitVehicle];
-      submitFare = `Estimated SGD ${amt.toFixed(2)}`;
-    } else {
-      const base = is4S ? 40.0 : 45.0;
-      submitFare = `Estimated SGD ${base.toFixed(2)}`;
-    }
-  } else if (state.tripMode === 'hourly') {
-    const hrs = Number(state.hourlyDuration) || 4;
-    const rate = is4S ? 60.0 : 65.0;
-    submitFare = `Estimated SGD ${(hrs * rate).toFixed(2)}`;
-  } else if (state.tripMode === 'daily') {
-    const days = Number(state.dailyDuration) || 1;
-    const rate = is4S ? 450.0 : 500.0;
-    submitFare = `Estimated SGD ${(days * rate).toFixed(2)}`;
-  }
+  const submitVehicle = state.selectedSimpleVehicle || '4-Seater';
+  const bookingFare = Number(state.calculatedFares?.[submitVehicle]);
+  const submitFare = Number.isFinite(bookingFare) && bookingFare > 0
+    ? `Estimated SGD ${bookingFare.toFixed(2)}`
+    : 'Pending Dispatch Quote';
 
   // Submit to Backend API
   try {
@@ -2656,7 +2653,7 @@ async function triggerFareEstimation() {
         body: JSON.stringify({
           bookingType: 'Hourly',
           hours: hrs,
-          dateTime: `${$('#input-date')?.value || ''} ${$('#input-time')?.value || ''}`
+          dateTime: `${$('#date-display-input')?.value || ''} at ${$('#time-display-input')?.value || ''}`
         })
       });
       const data = await res.json();
@@ -2703,7 +2700,7 @@ async function triggerFareEstimation() {
         body: JSON.stringify({
           bookingType: 'Daily',
           days: days,
-          dateTime: `${$('#input-date')?.value || ''} ${$('#input-time')?.value || ''}`
+          dateTime: `${$('#date-display-input')?.value || ''} at ${$('#time-display-input')?.value || ''}`
         })
       });
       const data = await res.json();
@@ -2760,7 +2757,7 @@ async function triggerFareEstimation() {
           lat: state.destCoords?.lat,
           lng: state.destCoords?.lng
         },
-        dateTime: `${$('#input-date')?.value || ''} ${$('#input-time')?.value || ''}`
+        dateTime: `${$('#date-display-input')?.value || ''} at ${$('#time-display-input')?.value || ''}`
       })
     });
 
