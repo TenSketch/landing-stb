@@ -616,7 +616,7 @@ async function renderVehicles() {
   if (!canManage) return;
 
   $('#btn-add-vehicle').addEventListener('click', async () => {
-    const features = $('#v-features').value.split('\\n').map(s => s.trim()).filter(Boolean);
+    const features = $('#v-features').value.split('\n').map(s => s.trim()).filter(Boolean);
     const body = {
       name: $('#v-name').value.trim(),
       slug: $('#v-slug').value.trim() || null,
@@ -723,7 +723,7 @@ function openVehicleModal(v) {
 
   $('#veh-form', overlay).addEventListener('submit', async (e) => {
     e.preventDefault();
-    const features = $('#ev-features').value.split('\\n').map(s => s.trim()).filter(Boolean);
+    const features = $('#ev-features').value.split('\n').map(s => s.trim()).filter(Boolean);
     const body = {
       name: $('#ev-name').value.trim(),
       slug: $('#ev-slug').value.trim() || null,
