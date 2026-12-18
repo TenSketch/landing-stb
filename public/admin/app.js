@@ -616,6 +616,7 @@ async function renderVehicles() {
   if (!canManage) return;
 
   $('#btn-add-vehicle').addEventListener('click', async () => {
+    const features = $('#v-features').value.split('\n').map(s => s.trim()).filter(Boolean);
     const body = {
       name: $('#v-name').value.trim(),
       slug: $('#v-slug').value.trim() || null,
@@ -629,21 +630,17 @@ async function renderVehicles() {
       paxMax: Number($('#v-pax').value || 4),
       luggageCapacity: Number($('#v-luggage').value || 2),
       imageUrl: $('#v-image').value.trim() || null,
-      sortOrder: Number($('#v-sort').value || 0)
+      fallback_image_url: $('#v-fallback').value.trim() || null,
+      sortOrder: Number($('#v-sort').value || 0),
+      display_order: Number($('#v-sort').value || 0),
+      base_fare_sgd: Number($('#v-base').value || 0),
+      per_km_sgd: Number($('#v-km').value || 0),
+      min_fare_sgd: Number($('#v-min').value || 0),
+      hourly_sgd: Number($('#v-hourly').value || 0),
+      features_json: features
     };
     try {
-      const { vehicle } = await api('/vehicles', { method: 'POST', body: JSON.stringify(body) });
-      // Then patch extended fields (fares, features, image fallback)
-      const features = $('#v-features').value.split('\n').map(s => s.trim()).filter(Boolean);
-      const extended = {
-        base_fare_sgd: Number($('#v-base').value || 0),
-        per_km_sgd: Number($('#v-km').value || 0),
-        min_fare_sgd: Number($('#v-min').value || 0),
-        hourly_sgd: Number($('#v-hourly').value || 0),
-        fallback_image_url: $('#v-fallback').value.trim() || null,
-        features_json: features
-      };
-      await api(`/vehicles/${vehicle.id}/extended`, { method: 'PUT', body: JSON.stringify(extended) });
+      await api('/vehicles', { method: 'POST', body: JSON.stringify(body) });
       showToast('Vehicle added', 'success');
       navigate('vehicles');
     } catch (err) { showToast(err.message, 'error'); }
@@ -726,7 +723,8 @@ function openVehicleModal(v) {
 
   $('#veh-form', overlay).addEventListener('submit', async (e) => {
     e.preventDefault();
-    const baseBody = {
+    const features = $('#ev-features').value.split('\n').map(s => s.trim()).filter(Boolean);
+    const body = {
       name: $('#ev-name').value.trim(),
       slug: $('#ev-slug').value.trim() || null,
       full_name: $('#ev-full-name').value.trim() || null,
@@ -738,21 +736,18 @@ function openVehicleModal(v) {
       paxMax: Number($('#ev-pax').value || 4),
       luggageCapacity: Number($('#ev-luggage').value || 2),
       sortOrder: Number($('#ev-order').value || 0),
+      display_order: Number($('#ev-order').value || 0),
       imageUrl: $('#ev-image').value.trim() || null,
-      description: $('#ev-desc').value.trim() || null
-    };
-    const features = $('#ev-features').value.split('\n').map(s => s.trim()).filter(Boolean);
-    const extBody = {
+      fallback_image_url: $('#ev-fallback').value.trim() || null,
+      description: $('#ev-desc').value.trim() || null,
       base_fare_sgd: Number($('#ev-base').value || 0),
       per_km_sgd: Number($('#ev-km').value || 0),
       min_fare_sgd: Number($('#ev-min').value || 0),
       hourly_sgd: Number($('#ev-hourly').value || 0),
-      fallback_image_url: $('#ev-fallback').value.trim() || null,
       features_json: features
     };
     try {
-      await api(`/vehicles/${v.id}`, { method: 'PUT', body: JSON.stringify(baseBody) });
-      await api(`/vehicles/${v.id}/extended`, { method: 'PUT', body: JSON.stringify(extBody) });
+      await api(`/vehicles/${v.id}`, { method: 'PUT', body: JSON.stringify(body) });
       overlay.remove();
       showToast('Vehicle updated', 'success');
       navigate('vehicles');

@@ -10,7 +10,7 @@ const state = {
   currencySymbol: 'S$',
   exchangeRate: 1.0,
   tripMode: 'one_way',
-  selectedVehicleId: 'alphard',
+  selectedVehicleId: null,
   selectedService: 'airport_arrival',
   hourlyDuration: 4,
   dailyDuration: 2,
@@ -95,7 +95,8 @@ async function loadDynamicContent() {
       fetch('/api/content').then(r => r.ok ? r.json() : null).catch(() => null)
     ]);
 
-    if (vRes && Array.isArray(vRes.vehicles) && vRes.vehicles.length > 0) {
+    // An empty catalog is authoritative: never resurface deactivated demo cars.
+    if (vRes && Array.isArray(vRes.vehicles)) {
       window.__DB_VEHICLES = vRes.vehicles.map(v => ({
         id: v.slug || ('v' + v.id),
         name: v.name,
@@ -120,6 +121,9 @@ async function loadDynamicContent() {
       window.__DB_CONTENT = cRes.blocks;
     }
 
+    // A failed API must show an error instead of silently selling demo vehicles.
+    window.__DB_VEHICLE_ERROR = !vRes || !Array.isArray(vRes.vehicles);
+    if (window.__DB_VEHICLE_ERROR) window.__DB_VEHICLES = [];
     _vehiclesReady = true;
     _contentReady = true;
 
@@ -1394,7 +1398,8 @@ function showReviewView() {
   const reviewRef = $('#review-ref-val');
   if (reviewRef) reviewRef.textContent = state.tempReference;
 
-  // Selected Vehicle Info
+  // Preserve the customer's specific fleet preference throughout the inquiry.
+  const preferredVehicle = getPreferredVehicle();
   const selectedVehicle = state.selectedSimpleVehicle || '4-Seater';
   const is4Seater = selectedVehicle === '4-Seater';
 
@@ -1404,14 +1409,14 @@ function showReviewView() {
   const vLuggageCount = $('#review-vehicle-luggage-count');
   const vImg = $('#review-vehicle-img');
 
-  if (vTitle) vTitle.textContent = selectedVehicle;
-  if (vSubtitle) vSubtitle.textContent = is4Seater ? 'Up to 4 Passengers' : 'Up to 6 Passengers';
-  if (vPaxCount) vPaxCount.textContent = is4Seater ? '4 Pax' : '6 Pax';
-  if (vLuggageCount) vLuggageCount.textContent = is4Seater ? '2 Bags' : '4 Bags';
+  if (vTitle) vTitle.textContent = preferredVehicle?.fullName || selectedVehicle;
+  if (vSubtitle) vSubtitle.textContent = preferredVehicle ? 'Preferred model · subject to availability' : (is4Seater ? 'Up to 4 Passengers' : 'Up to 6 Passengers');
+  if (vPaxCount) vPaxCount.textContent = preferredVehicle ? `${preferredVehicle.pax} Pax` : (is4Seater ? '4 Pax' : '6 Pax');
+  if (vLuggageCount) vLuggageCount.textContent = preferredVehicle ? `${preferredVehicle.luggage} Bags` : (is4Seater ? '2 Bags' : '4 Bags');
   if (vImg) {
-    vImg.src = is4Seater 
+    vImg.src = preferredVehicle?.image || (is4Seater
       ? 'https://images.unsplash.com/photo-1619767886558-efdc259cde1a?auto=format&fit=crop&w=600&q=80'
-      : 'https://images.unsplash.com/photo-1631295868223-63265b40d9e4?auto=format&fit=crop&w=600&q=80';
+      : 'https://images.unsplash.com/photo-1631295868223-63265b40d9e4?auto=format&fit=crop&w=600&q=80');
   }
 
   // Populate Distance / Duration / Rates & Fare for all 3 booking types
@@ -1552,6 +1557,15 @@ function showReviewView() {
     if (breakValSubtotal) breakValSubtotal.textContent = formatCurrency(totalFare);
     if (breakValRounding) breakValRounding.textContent = 'S$0.00';
     if (breakValTotal) breakValTotal.textContent = formatCurrency(totalFare);
+  }
+
+  // Specific models (especially coaches) require a manual dispatcher quote;
+  // never display category pricing as though it were a confirmed model rate.
+  if (preferredVehicle) {
+    if (statLbl3) statLbl3.textContent = 'Model quote';
+    if (fareValEl) fareValEl.textContent = 'Pending confirmation';
+    if (statSub3) statSub3.textContent = 'Our team will confirm your preferred model and fare';
+    if (breakValTotal) breakValTotal.textContent = 'Pending dispatch quote';
   }
 
   // Tolls Badge dynamically based on current configuration
@@ -1807,7 +1821,8 @@ async function handleBookingSubmit() {
   let serverVoucherCode = '';
   let submissionErrorMessage = 'We could not confirm your booking. Please retry with the same details.';
 
-  let submitVehicle = state.selectedSimpleVehicle || '4-Seater';
+  const preferredVehicle = getPreferredVehicle();
+  let submitVehicle = preferredVehicle?.fullName || state.selectedSimpleVehicle || '4-Seater';
   let submitFare = 'Pending Quote';
   const is4S = submitVehicle === '4-Seater';
 
@@ -1828,6 +1843,8 @@ async function handleBookingSubmit() {
     const rate = is4S ? 450.0 : 500.0;
     submitFare = `Estimated SGD ${(days * rate).toFixed(2)}`;
   }
+
+  if (preferredVehicle) submitFare = 'Pending Dispatch Quote';
 
   // Submit to Backend API
   try {
@@ -1904,7 +1921,7 @@ async function handleBookingSubmit() {
     waMsg += `📱 *WhatsApp:* ${phone}\n`;
     waMsg += `✉️ *Email:* ${email}\n`;
     if (state.tripMode === 'one_way') {
-      waMsg += `🚘 *Vehicle Selection:* ${state.selectedSimpleVehicle} (Representative)\n`;
+      waMsg += `🚘 *Vehicle Selection:* ${submitVehicle} (Preferred model, subject to availability)\n`;
       if (state.distanceKm) {
         waMsg += `📏 *Distance:* ${state.distanceKm.toFixed(1)} km\n`;
       }
@@ -1954,7 +1971,7 @@ async function handleBookingSubmit() {
     waErrorMsg += `📱 *WhatsApp:* ${phone}\n`;
     waErrorMsg += `✉️ *Email:* ${email}\n`;
     if (state.tripMode === 'one_way') {
-      waErrorMsg += `🚘 *Vehicle Selection:* ${state.selectedSimpleVehicle} (Representative)\n`;
+      waErrorMsg += `🚘 *Vehicle Selection:* ${submitVehicle} (Preferred model, subject to availability)\n`;
       if (state.distanceKm) {
         waErrorMsg += `📏 *Distance:* ${state.distanceKm.toFixed(1)} km\n`;
       }
@@ -2117,10 +2134,38 @@ function initFleetSection() {
 }
 
 function getVehicles() {
-  return (Array.isArray(window.__DB_VEHICLES) && window.__DB_VEHICLES.length > 0)
-    ? window.__DB_VEHICLES
-    : VEHICLES;
+  return Array.isArray(window.__DB_VEHICLES) ? window.__DB_VEHICLES : [];
 }
+
+// Admin-editable content must be text/validated image URLs, never raw HTML.
+function fleetText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+function fleetImage(value) {
+  try {
+    const url = new URL(String(value || ''), window.location.origin);
+    if (url.protocol === 'https:' || (url.protocol === 'http:' && url.origin === window.location.origin))
+      return url.href;
+  } catch (_) {}
+  return '/stb-logo.png';
+}
+
+function getPreferredVehicle() {
+  return state.selectedVehicleId
+    ? getVehicles().find(v => v.id === state.selectedVehicleId) || null
+    : null;
+}
+
+function selectPreferredVehicle(id) {
+  const selected = getVehicles().find(v => v.id === id);
+  if (!selected) return;
+  state.selectedVehicleId = selected.id;
+  // The existing 4/6 category quote is NOT an exact model quote.
+  selectSimpleVehicle(selected.pax <= 4 ? '4-Seater' : '6-Seater', true);
+  scrollToHeroBooking();
+}
+window.selectPreferredVehicle = selectPreferredVehicle;
 
 function showVehicleSpecs(vid) {
   const v = getVehicles().find((x) => x.id === vid);
@@ -2130,18 +2175,19 @@ function showVehicleSpecs(vid) {
   if (content) {
     content.innerHTML = `
       <div class="p-6 sm:p-8 space-y-6">
-        <div class="relative h-48 sm:h-64 rounded-2xl overflow-hidden bg-cover bg-center" style="background-image: url('${v.image}')">
+        <div class="relative h-48 sm:h-64 rounded-2xl overflow-hidden">
+          <img src="${fleetText(fleetImage(v.image))}" alt="${fleetText(v.name)}" class="w-full h-full object-cover">
           <div class="absolute bottom-2 right-2 bg-stone-900/75 backdrop-blur-[2px] text-[0.52rem] font-bold text-white px-2 py-0.5 rounded-md leading-tight text-center">
             Representative vehicle · Subject to availability
           </div>
         </div>
         <div>
           <div class="flex items-center gap-2 mb-1.5">
-            <span class="bg-stb-red text-white text-[0.62rem] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">${v.tag || 'Luxury'}</span>
-            <span class="text-xs text-stone-500 font-bold uppercase tracking-wider">${v.category}</span>
+            <span class="bg-stb-red text-white text-[0.62rem] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">${fleetText(v.tag || 'Luxury')}</span>
+            <span class="text-xs text-stone-500 font-bold uppercase tracking-wider">${fleetText(v.category)}</span>
           </div>
-          <h3 class="font-display font-bold text-2xl text-stb-charcoal">${v.fullName}</h3>
-          <p class="text-sm text-stone-500 mt-2 leading-relaxed">${v.description}</p>
+          <h3 class="font-display font-bold text-2xl text-stb-charcoal">${fleetText(v.fullName)}</h3>
+          <p class="text-sm text-stone-500 mt-2 leading-relaxed">${fleetText(v.description)}</p>
         </div>
 
         <div class="grid grid-cols-2 gap-4 border-t border-b border-stone-200/80 py-4 text-xs font-semibold">
@@ -2155,11 +2201,11 @@ function showVehicleSpecs(vid) {
           </div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-stb-red text-lg">payments</span>
-            <span>Min. Transfer: S$${v.minFareSGD}</span>
+            <span>Min. Transfer: ${Number(v.minFareSGD) > 0 ? `S${v.minFareSGD}` : "Confirm with dispatch"}</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-stb-red text-lg">schedule</span>
-            <span>Hourly Rate: S$${v.hourlySGD}/hr</span>
+            <span>Hourly Rate: ${Number(v.hourlySGD) > 0 ? `S${v.hourlySGD}/hr` : "Confirm with dispatch"}</span>
           </div>
         </div>
 
@@ -2169,19 +2215,23 @@ function showVehicleSpecs(vid) {
             ${v.features.map(f => `
               <div class="flex items-center gap-2">
                 <span class="material-symbols-outlined text-stb-gold-dark text-base">check_circle</span>
-                <span>${f}</span>
+                <span>${fleetText(f)}</span>
               </div>
             `).join('')}
           </div>
         </div>
 
         <div class="pt-2">
-          <button type="button" class="w-full btn-primary py-3 font-bold text-sm text-white bg-stb-red rounded-xl shadow-md" onclick="closeModal('modal-vehicle'); window.selectSimpleVehicle(Number('${v.pax}') <= 4 ? '4-Seater' : '6-Seater'); scrollToHeroBooking();">
-            Book ${v.name}
+          <button type="button" id="modal-book-vehicle" class="w-full btn-primary py-3 font-bold text-sm text-white bg-stb-red rounded-xl shadow-md">
+            Book ${fleetText(v.name)}
           </button>
         </div>
       </div>
     `;
+    content.querySelector('#modal-book-vehicle')?.addEventListener('click', () => {
+      closeModal('modal-vehicle');
+      selectPreferredVehicle(vid);
+    });
     openModal('modal-vehicle');
   }
 }
@@ -2190,27 +2240,30 @@ function renderFleetCards(category = 'all') {
   const container = $('#fleet-card-container');
   if (!container) return;
 
-  // Prefer DB-loaded vehicles if available
-  const source = (Array.isArray(window.__DB_VEHICLES) && window.__DB_VEHICLES.length > 0)
-    ? window.__DB_VEHICLES
-    : VEHICLES;
+  const source = getVehicles();
+  if (!source.length) {
+    container.textContent = !_vehiclesReady ? 'Loading vehicles…' :
+      window.__DB_VEHICLE_ERROR ? 'Vehicles are temporarily unavailable. Please try again later.' :
+      'No vehicles are currently available. Please contact our team.';
+    return;
+  }
 
   const filtered = category === 'all'
     ? source
     : source.filter((v) => v.category === category);
 
   container.innerHTML = filtered.map((v) => `
-    <article class="fleet-card" data-testid="fleet-card-${v.id}">
+    <article class="fleet-card" data-testid="fleet-card-${fleetText(v.id)}">
       <div class="fleet-img-wrap">
-        <img src="${v.image}" alt="${v.name}" onerror="this.src='${v.fallback}'" />
+        <img src="${fleetText(fleetImage(v.image))}" alt="${fleetText(v.name)}" data-fallback="${fleetText(fleetImage(v.fallback))}" />
         <span class="fleet-tag ${v.tagStyle === 'gold' ? 'gold' : ''}">${v.tag || ''}</span>
         <div class="absolute bottom-2 right-2 bg-stone-900/75 backdrop-blur-[2px] text-[0.52rem] font-bold text-white px-2 py-0.5 rounded-md leading-tight text-center z-10">
           Representative vehicle · Subject to availability
         </div>
       </div>
       <div class="fleet-body">
-        <h3 class="fleet-title">${v.fullName}</h3>
-        <p class="fleet-desc">${v.description}</p>
+        <h3 class="fleet-title">${fleetText(v.fullName)}</h3>
+        <p class="fleet-desc">${fleetText(v.description)}</p>
         
         <div class="fleet-stats">
           <div class="fleet-stat">
@@ -2227,21 +2280,21 @@ function renderFleetCards(category = 'all') {
           ${v.features.slice(0, 3).map((f) => `
             <div class="fleet-feature">
               <span class="material-symbols-outlined">check_circle</span>
-              <span>${f}</span>
+              <span>${fleetText(f)}</span>
             </div>
           `).join('')}
         </div>
 
         <div class="fleet-foot">
           <div class="fleet-price-block">
-            <div class="fleet-price-label">Fixed Rate</div>
-            <div class="fleet-price">${formatCurrency(v.baseFareSGD)}</div>
+            <div class="fleet-price-label">Indicative base fare</div>
+            <div class="fleet-price">${Number(v.baseFareSGD) > 0 ? formatCurrency(v.baseFareSGD) : "Quote on request"}</div>
           </div>
           <div class="flex gap-2">
-            <button type="button" class="btn-ghost show-specs-btn px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-200" data-vid="${v.id}">
+            <button type="button" class="btn-ghost show-specs-btn px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-200" data-vid="${fleetText(v.id)}">
               Specs
             </button>
-            <button type="button" class="btn-primary select-fleet-btn px-4 py-1.5 text-xs font-bold rounded-lg text-white bg-stb-red" data-vid="${v.id}">
+            <button type="button" class="btn-primary select-fleet-btn px-4 py-1.5 text-xs font-bold rounded-lg text-white bg-stb-red" data-vid="${fleetText(v.id)}">
               Book
             </button>
           </div>
@@ -2250,15 +2303,18 @@ function renderFleetCards(category = 'all') {
     </article>
   `).join('');
 
+  container.querySelectorAll('.fleet-img-wrap img').forEach(img => {
+    img.addEventListener('error', () => {
+      if (img.dataset.fallbackUsed) return;
+      img.dataset.fallbackUsed = '1';
+      img.src = img.dataset.fallback || '/stb-logo.png';
+    });
+  });
+
   container.querySelectorAll('.select-fleet-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const vid = btn.dataset.vid;
-      state.selectedVehicleId = vid;
-      const v = getVehicles().find((x) => x.id === vid);
-      if (v) {
-        window.selectSimpleVehicle(v.pax <= 4 ? '4-Seater' : '6-Seater');
-      }
-      scrollToHeroBooking();
+      selectPreferredVehicle(vid);
     });
   });
 
@@ -2604,8 +2660,9 @@ function initReveal() {
 // SIMPLIFIED VEHICLE & PRICING FUNCTIONS
 // ============================================
 window.selectSimpleVehicle = selectSimpleVehicle;
-function selectSimpleVehicle(category) {
+function selectSimpleVehicle(category, keepPreferred = false) {
   state.selectedSimpleVehicle = category;
+  if (!keepPreferred) state.selectedVehicleId = null;
   const btn4 = $('#btn-vehicle-4-seater');
   const btn6 = $('#btn-vehicle-6-seater');
 
