@@ -45,4 +45,18 @@ test('Escape key closes the dialog',
 test('focus is restored to the opener on close',
   /previouslyFocused && typeof previouslyFocused\.focus === 'function'\) previouslyFocused\.focus\(\)/.test(appJs));
 
+// Booking review and pricing are revenue-critical; prevent regressions.
+const publicJs = fs.readFileSync(path.join(root, 'public', 'src', 'main.js'), 'utf8');
+const publicHtml = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
+const apiJs = fs.readFileSync(path.join(root, 'lib', 'api.js'), 'utf8');
+test('booking review declares tolls badge and icon before using them',
+  /const tollsBadge = \$\('#review-tolls-text'\)/.test(publicJs) &&
+  /const tollsIcon = \$\('#review-tolls-icon'\)/.test(publicJs) &&
+  /id="review-tolls-text"/.test(publicHtml) &&
+  /id="review-tolls-icon"/.test(publicHtml));
+test('pricing updates preserve omitted columns and are atomic',
+  /withTransaction\(async client/.test(apiJs) &&
+  /base_fare = COALESCE\(\$2::numeric, pricing_rules\.base_fare\)/.test(apiJs) &&
+  /daily_rate = COALESCE\(\$6::numeric, pricing_rules\.daily_rate\)/.test(apiJs));
+
 console.log(`Admin UI static tests: ${passed} assertions passed`);
