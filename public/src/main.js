@@ -1554,7 +1554,11 @@ function showReviewView() {
     if (breakValTotal) breakValTotal.textContent = formatCurrency(totalFare);
   }
 
-  // Tolls Badge dynamically based on current configuration
+  // Tolls Badge dynamically based on current configuration.
+  // These references must be scoped to this review screen (undeclared
+  // identifiers previously stopped the booking review with ReferenceError).
+  const tollsBadge = $('#review-tolls-text');
+  const tollsIcon = $('#review-tolls-icon');
   if (tollsBadge) {
     const tollsIncluded = state.surcharges ? state.surcharges.tollsIncluded : false;
     const badgeParent = tollsBadge.parentElement;
