@@ -2278,7 +2278,7 @@ async function initServiceGrid() {
     document.addEventListener('dynamicContentLoaded', () => {
       const db = window.__DB_CONTENT || [];
       const dbServices = db.filter(b => b.category === 'service');
-      if (dbServices.length > 0) {
+      if (Array.isArray(window.__DB_CONTENT)) {
         SERVICES = dbServices.map(b => ({
           id: b.block_key.replace(/^service\./, ''),
           icon: b.icon || 'directions_car',
@@ -2473,7 +2473,7 @@ function initFAQSection() {
   document.addEventListener('dynamicContentLoaded', () => {
     const db = window.__DB_CONTENT || [];
     const dbFaqs = db.filter(b => b.category === 'faq' && b.is_active !== false);
-    if (dbFaqs.length > 0) {
+    if (Array.isArray(window.__DB_CONTENT)) {
       // Map DB block to FAQ shape; meta_json.cat defaults to 'misc'
       window.__DB_FAQS = dbFaqs.map(b => ({
         cat: (b.meta_json && b.meta_json.cat) || 'misc',
