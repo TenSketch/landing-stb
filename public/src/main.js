@@ -1594,9 +1594,18 @@ function showReviewView() {
     if (vTitle) vTitle.textContent = 'Group vehicle · dispatch to confirm';
     if (vSubtitle) vSubtitle.textContent = 'Suitable van or coach will be assigned after the call';
     if (vPaxCount) vPaxCount.textContent = pax;
+    if (vLuggageCount) vLuggageCount.textContent = 'To confirm';
+    if (vImg) {
+      vImg.src = '/stb-logo.png';
+      vImg.alt = 'Group transport to be confirmed';
+    }
     if (statLbl3) statLbl3.textContent = 'Group quotation';
     if (fareValEl) fareValEl.textContent = 'Pending dispatch quote';
     if (statSub3) statSub3.textContent = 'Final vehicle and fare confirmed by our team';
+    if (breakValBase) breakValBase.textContent = '—';
+    if (breakValDist) breakValDist.textContent = '—';
+    if (breakValSubtotal) breakValSubtotal.textContent = 'Pending';
+    if (breakValRounding) breakValRounding.textContent = '—';
     if (breakValTotal) breakValTotal.textContent = 'Pending dispatch quote';
   }
 
