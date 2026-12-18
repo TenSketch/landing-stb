@@ -707,14 +707,6 @@
         </div>
       </section>
 
-      <!-- ================= BOOKING TIMER STRIP (sticky, shown only when review is active) ================= -->
-      <div id="booking-timer-strip" class="hidden fixed top-[76px] left-0 right-0 z-40 flex items-center justify-center gap-2.5 sm:gap-3 py-2.5 text-sm font-bold select-none shadow-sm border-b border-red-200/70" style="background: #fff8f8;">
-        <span class="material-symbols-outlined text-stb-red text-base">timer</span>
-        <span class="text-stb-charcoal text-xs sm:text-sm font-bold">Please complete your booking within</span>
-        <span id="booking-timer-display" class="text-stb-red font-black text-base sm:text-lg tracking-widest tabular-nums">05:00</span>
-        <span class="text-stone-500 text-xs sm:text-sm font-semibold">mins</span>
-      </div>
-
       <!-- ================= DEDICATED REVIEW & DETAILS VIEW ================= -->
       <section id="review-booking-view" class="hidden animate-fade-in" style="background: var(--stb-cream);">
 
@@ -878,7 +870,8 @@
                 <div class="flex items-center gap-2 px-5 pt-4 pb-2 text-[0.68rem] font-black uppercase tracking-wider text-stone-400">
                   <span class="material-symbols-outlined text-sm">map</span>Route Preview
                 </div>
-                <div id="google-map-preview" class="w-full h-48 rounded-b-2xl overflow-hidden"></div>
+                <div id="google-map-preview" class="w-full h-48 overflow-hidden"></div>
+                <p id="route-preview-note" class="px-5 py-2 text-xs text-stone-500">Route will appear after calculation.</p>
               </div>
 
               <!-- ⑤ Vehicle availability notice -->

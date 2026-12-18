@@ -35,6 +35,8 @@ const state = {
   googlePickupMarker: null,
   googleDestMarker: null,
   googleRoutePolyline: null,
+  encodedPolyline: null,
+  distanceSource: null,
   // Simple vehicle & pricing state
   selectedSimpleVehicle: '4-Seater',
   calculatedFares: null,
@@ -453,7 +455,7 @@ function loadGoogleMapsScript(apiKey, callback) {
     callback();
   };
   const script = document.createElement('script');
-  script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&loading=async&callback=__onGoogleMapsLoaded`;
+  script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places,geometry&loading=async&callback=__onGoogleMapsLoaded`;
   script.async = true;
   script.onerror = () => {
     console.warn('[GOOGLE MAPS] Script failed to load. Falling back to local landmarks.');
@@ -586,6 +588,8 @@ function setupLocalPresetsFallback() {
 }
 
 function updatePickupState(text, placeId, coords, formattedAddress) {
+  state.encodedPolyline = null;
+  state.distanceSource = null;
   state.pickupText = (text || '').trim();
   state.pickupPlaceId = placeId || null;
   state.pickupCoords = coords || (DEFAULT_SINGAPORE_LOCATIONS[state.pickupText] || null);
@@ -603,6 +607,8 @@ function updatePickupState(text, placeId, coords, formattedAddress) {
 }
 
 function updateDestState(text, placeId, coords, formattedAddress) {
+  state.encodedPolyline = null;
+  state.distanceSource = null;
   state.destText = (text || '').trim();
   state.destPlaceId = placeId || null;
   state.destCoords = coords || (DEFAULT_SINGAPORE_LOCATIONS[state.destText] || null);
@@ -704,7 +710,16 @@ function updateGoogleMapPreview() {
     return;
   }
 
+  // Without Maps JS, avoid presenting an empty route panel.
+  if (!window.google?.maps) {
+    mapWrap.classList.add('hidden');
+    return;
+  }
   mapWrap.classList.remove('hidden');
+  const routeNote = $('#route-preview-note');
+  if (routeNote) routeNote.textContent = state.encodedPolyline
+    ? 'Actual road-route preview · travel time may vary'
+    : (state.distanceSource === 'approx' ? 'Distance estimated; Google road route unavailable.' : 'Route will appear after calculation.');
 
   if (window.google && window.google.maps) {
     if (!state.googleMap) {
@@ -751,15 +766,23 @@ function updateGoogleMapPreview() {
       bounds.extend(state.destCoords);
     }
 
-    if (state.pickupCoords && state.destCoords && state.tripMode !== 'hourly' && state.tripMode !== 'daily') {
-      state.googleRoutePolyline = new google.maps.Polyline({
-        path: [state.pickupCoords, state.destCoords],
-        geodesic: true,
-        strokeColor: '#E31E24',
-        strokeOpacity: 0.85,
-        strokeWeight: 4,
-        map: state.googleMap,
-      });
+    // Only Google Routes' returned road geometry is displayed: never draw a
+    // misleading straight-line route between pickup and destination.
+    if (state.encodedPolyline && google.maps.geometry?.encoding &&
+        state.tripMode === 'one_way') {
+      try {
+        const path = google.maps.geometry.encoding.decodePath(state.encodedPolyline);
+        state.googleRoutePolyline = new google.maps.Polyline({
+          path,
+          strokeColor: '#E31E24',
+          strokeOpacity: 0.85,
+          strokeWeight: 4,
+          map: state.googleMap
+        });
+        path.forEach(point => bounds.extend(point));
+      } catch (err) {
+        console.warn('[MAP] Could not decode road geometry:', err);
+      }
     }
 
     if (state.pickupCoords && state.destCoords && state.tripMode !== 'hourly' && state.tripMode !== 'daily') {
@@ -1325,8 +1348,8 @@ function showReviewView() {
     reviewView.classList.add('block');
   }
 
-  // Start 5-minute countdown
-  startBookingTimer();
+  // Requests do not reserve a price or vehicle; do not show a false countdown.
+  stopBookingTimer();
 
   // Generate a temporary booking reference if it doesn't exist
   if (!state.tempReference) {
@@ -2624,7 +2647,9 @@ function selectSimpleVehicle(category) {
   }
 }
 
+let fareEstimateSerial = 0;
 async function triggerFareEstimation() {
+  const estimateId = ++fareEstimateSerial;
   const pickupReady = state.pickupPlaceId || state.pickupCoords;
   const destReady = state.destPlaceId || state.destCoords;
   const estimateContainer = $('#estimate-container');
@@ -2769,17 +2794,24 @@ async function triggerFareEstimation() {
     }
 
     const data = await res.json();
+    if (estimateId !== fareEstimateSerial) return; // ignore outdated async route responses
     if (data.success && data.fares) {
       state.calculatedFares = data.fares;
       state.distanceKm = data.distanceKm;
+      state.encodedPolyline = data.encodedPolyline || null;
+      state.distanceSource = data.distanceSource || null;
       state.pricingRates = data.rates;
       state.durationSeconds = data.durationSeconds;
       state.surcharges = data.surcharges;
       renderEstimatedFares();
+      updateGoogleMapPreview();
     } else {
       throw new Error(data.error || "Estimation unsuccessful");
     }
   } catch (err) {
+    if (estimateId !== fareEstimateSerial) return;
+    state.encodedPolyline = null;
+    state.distanceSource = null;
     console.warn("[ESTIMATE] Fare estimation failed:", err);
     state.calculatedFares = null;
     state.distanceKm = null;
