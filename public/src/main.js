@@ -13,7 +13,7 @@ const state = {
   selectedVehicleId: 'alphard',
   selectedService: 'airport_arrival',
   hourlyDuration: 4,
-  dailyDuration: 2,
+  dailyDuration: 1,
   faqCategory: 'all',
   fleetCategory: 'all',
   // Location & Place State (Initially completely empty)
@@ -798,6 +798,7 @@ function initFormControls() {
 
       const type = btn.dataset.type || 'one_way';
       state.tripMode = type;
+      $('#daily-itinerary-container')?.classList.toggle('hidden', type !== 'daily');
       const hiddenType = $('#booking-type-hidden');
       if (hiddenType) hiddenType.value = type;
 
@@ -866,6 +867,15 @@ function initFormControls() {
   });
   $('#drop-terminal-select')?.addEventListener('change', (e) => {
     state.dropTerminal = e.target.value;
+  });
+
+  // Group capacity is not known from a range selector (e.g. 4-7).
+  // Route large/ambiguous groups to a manual vehicle and fare quote.
+  $('#pax-select')?.addEventListener('change', () => {
+    const group = requiresGroupVehicleQuote();
+    $('#group-booking-notice')?.classList.toggle('hidden', !group);
+    if (group) $('#estimate-container')?.classList.add('hidden');
+    else triggerFareEstimation();
   });
 
   // Flow navigation & submit CTA
@@ -1580,6 +1590,25 @@ function showReviewView() {
     }
   }
 
+  if (requiresGroupVehicleQuote()) {
+    if (vTitle) vTitle.textContent = 'Group vehicle · dispatch to confirm';
+    if (vSubtitle) vSubtitle.textContent = 'Suitable van or coach will be assigned after the call';
+    if (vPaxCount) vPaxCount.textContent = pax;
+    if (vLuggageCount) vLuggageCount.textContent = 'To confirm';
+    if (vImg) {
+      vImg.src = '/stb-logo.png';
+      vImg.alt = 'Group transport to be confirmed';
+    }
+    if (statLbl3) statLbl3.textContent = 'Group quotation';
+    if (fareValEl) fareValEl.textContent = 'Pending dispatch quote';
+    if (statSub3) statSub3.textContent = 'Final vehicle and fare confirmed by our team';
+    if (breakValBase) breakValBase.textContent = '—';
+    if (breakValDist) breakValDist.textContent = '—';
+    if (breakValSubtotal) breakValSubtotal.textContent = 'Pending';
+    if (breakValRounding) breakValRounding.textContent = '—';
+    if (breakValTotal) breakValTotal.textContent = 'Pending dispatch quote';
+  }
+
   // Scroll to review section top
   reviewView?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -1720,7 +1749,11 @@ async function handleBookingSubmit() {
   const timeVal = $('#time-display-input')?.value || '';
   const pax = $('#pax-select')?.value || '1-3 Passengers';
   const flight = ($('#flight-input')?.value || '').trim();
-  const notes = ($('#notes-input')?.value || '').trim();
+  const specialRequests = ($('#notes-input')?.value || '').trim();
+  const itinerary = state.tripMode === 'daily' ? ($('#tour-itinerary-input')?.value || '').trim() : '';
+  const flightDate = ($('#flight-date-input')?.value || '').trim();
+  const notes = [specialRequests, itinerary ? `Tour itinerary:\n${itinerary}` : '',
+    flightDate ? `Flight arrival date: ${flightDate}` : ''].filter(Boolean).join('\n');
   const name = ($('#cust-name')?.value || '').trim();
   const email = ($('#cust-email')?.value || '').trim();
   const phone = ($('#cust-phone')?.value || '').trim();
@@ -1807,7 +1840,9 @@ async function handleBookingSubmit() {
   let serverVoucherCode = '';
   let submissionErrorMessage = 'We could not confirm your booking. Please retry with the same details.';
 
-  let submitVehicle = state.selectedSimpleVehicle || '4-Seater';
+  let submitVehicle = requiresGroupVehicleQuote()
+    ? 'Group vehicle (dispatch to confirm)'
+    : state.selectedSimpleVehicle || '4-Seater';
   let submitFare = 'Pending Quote';
   const is4S = submitVehicle === '4-Seater';
 
@@ -1828,6 +1863,8 @@ async function handleBookingSubmit() {
     const rate = is4S ? 450.0 : 500.0;
     submitFare = `Estimated SGD ${(days * rate).toFixed(2)}`;
   }
+
+  if (requiresGroupVehicleQuote()) submitFare = 'Pending Dispatch Quote';
 
   // Submit to Backend API
   try {
@@ -2624,10 +2661,19 @@ function selectSimpleVehicle(category) {
   }
 }
 
+function requiresGroupVehicleQuote() {
+  const pax = $('#pax-select')?.value || '1-3 Pax';
+  return pax !== '1-3 Pax';
+}
+
 async function triggerFareEstimation() {
   const pickupReady = state.pickupPlaceId || state.pickupCoords;
   const destReady = state.destPlaceId || state.destCoords;
   const estimateContainer = $('#estimate-container');
+  if (requiresGroupVehicleQuote()) {
+    estimateContainer?.classList.add('hidden');
+    return;
+  }
 
   const fare4 = $('#fare-4-seater-val');
   const fare6 = $('#fare-6-seater-val');

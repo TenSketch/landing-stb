@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const main = fs.readFileSync(path.join(root,'public/src/main.js'), 'utf8');
+const html = fs.readFileSync(path.join(root,'public/index.html'), 'utf8');
+assert.match(main, /dailyDuration: 1/);
+assert.match(html, /id="daily-itinerary-container"/);
+assert.match(html, /id="tour-itinerary-input"/);
+assert.match(html, /id="flight-date-input"/);
+assert.match(main, /function requiresGroupVehicleQuote/);
+assert.match(main, /if \(requiresGroupVehicleQuote\(\)\) submitFare = 'Pending Dispatch Quote'/);
+assert.match(main, /Tour itinerary:/);
+assert.match(main, /Flight arrival date:/);
+assert.match(main, /group-booking-notice/);
+console.log('Tour itinerary/group booking checks passed');
