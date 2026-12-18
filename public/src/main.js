@@ -238,41 +238,6 @@ const VEHICLES = [
 
 let SERVICES = [];
 
-const REVIEWS = [
-  {
-    name: 'Marcus & Sarah Vance',
-    country: 'Melbourne, Australia',
-    role: 'Family Vacation',
-    date: 'August 2026',
-    stars: 5,
-    comment: 'Our Alphard was pristine and waiting at Terminal 3 even though our Singapore Airlines flight was delayed by 45 minutes. Driver greeted us with a smile and cold water. Booking inquiry was confirmed via WhatsApp in minutes.',
-  },
-  {
-    name: 'David Chen',
-    country: 'Hong Kong SAR',
-    role: 'Managing Director, Horizon VC',
-    date: 'July 2026',
-    stars: 5,
-    comment: 'Booked the Mercedes S-Class for full-day corporate meetings at Marina Bay Financial Centre. Extremely punctual chauffeur, zero prepayment hassle, paid smoothly after service.',
-  },
-  {
-    name: 'Elena Rostova',
-    country: 'London, UK',
-    role: 'Couple Holiday',
-    date: 'August 2026',
-    stars: 5,
-    comment: 'Outstanding transfer service from Changi Airport to Sentosa. The WhatsApp communication was fast and responsive. No hidden surcharges whatsoever.',
-  },
-  {
-    name: 'Rajesh & Priya Patel',
-    country: 'Mumbai, India',
-    role: 'Family Group (8 Pax)',
-    date: 'July 2026',
-    stars: 5,
-    comment: 'We booked the Toyota HiAce for 8 adults with lots of luggage. The vehicle was spotless and spacious. Will definitely book again on our next trip to Singapore.',
-  },
-];
-
 const FAQS = [
   {
     cat: 'booking',
@@ -336,7 +301,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initServiceGrid();
   initDestinations();
   initFAQSection();
-  initReviewsSection();
   initModals();
   initStickyWhatsAppScroll();
   initReveal();
@@ -1440,12 +1404,12 @@ function showReviewView() {
   const breakValTotal = $('#breakdown-val-total');
 
   if (state.tripMode === 'one_way') {
-    const rawFare = (state.calculatedFares && state.calculatedFares[selectedVehicle]) || (is4Seater ? 40.0 : 45.0);
+    const rawFare = Number(state.calculatedFares?.[selectedVehicle] || 0);
     const roundedFare = Math.round(rawFare);
     const rounding = roundedFare - rawFare;
 
-    const baseFare = is4Seater ? 40.0 : 45.0;
-    const perKmRate = is4Seater ? 2.2 : 2.5;
+    const baseFare = Number(state.pricingRates?.[selectedVehicle]?.baseFare || 0);
+    const perKmRate = Number(state.pricingRates?.[selectedVehicle]?.perKmRate || 0);
     const distanceKm = state.distanceKm || 0.0;
     const distanceFare = distanceKm * perKmRate;
 
@@ -1489,8 +1453,8 @@ function showReviewView() {
     const hours = Number(state.hourlyDuration) || 4;
     state.hourlyDuration = hours;
 
-    const hourlyRate = is4Seater ? 60.0 : 65.0;
-    const totalFare = hours * hourlyRate;
+    const hourlyRate = Number(state.pricingRates?.[selectedVehicle]?.hourlyRate || 0);
+    const totalFare = Number(state.calculatedFares?.[selectedVehicle] || 0);
 
     // 3-Stat Card Labels & Values
     if (statLbl1) statLbl1.textContent = 'Duration';
@@ -1523,8 +1487,8 @@ function showReviewView() {
     const days = Number(state.dailyDuration) || 1;
     state.dailyDuration = days;
 
-    const dailyRate = is4Seater ? 450.0 : 500.0;
-    const totalFare = days * dailyRate;
+    const dailyRate = Number(state.pricingRates?.[selectedVehicle]?.dailyRate || 0);
+    const totalFare = Number(state.calculatedFares?.[selectedVehicle] || 0);
 
     // 3-Stat Card Labels & Values
     if (statLbl1) statLbl1.textContent = 'Charter Days';
@@ -1552,6 +1516,19 @@ function showReviewView() {
     if (breakValSubtotal) breakValSubtotal.textContent = formatCurrency(totalFare);
     if (breakValRounding) breakValRounding.textContent = 'S$0.00';
     if (breakValTotal) breakValTotal.textContent = formatCurrency(totalFare);
+  }
+
+  // A failed estimate must never show an invented minimum or S$0 fare.
+  const estimatedFare = Number(state.calculatedFares?.[selectedVehicle]);
+  if (!Number.isFinite(estimatedFare) || estimatedFare <= 0) {
+    if (fareValEl) fareValEl.textContent = 'Pending dispatch quote';
+    if (statSub3) statSub3.textContent = 'Price confirmed by our Singapore team';
+    if (breakValBase) breakValBase.textContent = '—';
+    if (breakValDist) breakValDist.textContent = '—';
+    if (breakValSubtotal) breakValSubtotal.textContent = 'Pending';
+    if (breakValRounding) breakValRounding.textContent = '—';
+    if (breakValTotal) breakValTotal.textContent = 'Pending dispatch quote';
+    if (state.tripMode !== 'one_way' && statDurEl) statDurEl.textContent = 'Pending rate';
   }
 
   // Tolls Badge dynamically based on current configuration
@@ -1807,27 +1784,11 @@ async function handleBookingSubmit() {
   let serverVoucherCode = '';
   let submissionErrorMessage = 'We could not confirm your booking. Please retry with the same details.';
 
-  let submitVehicle = state.selectedSimpleVehicle || '4-Seater';
-  let submitFare = 'Pending Quote';
-  const is4S = submitVehicle === '4-Seater';
-
-  if (state.tripMode === 'one_way') {
-    if (state.calculatedFares && state.calculatedFares[submitVehicle]) {
-      const amt = state.calculatedFares[submitVehicle];
-      submitFare = `Estimated SGD ${amt.toFixed(2)}`;
-    } else {
-      const base = is4S ? 40.0 : 45.0;
-      submitFare = `Estimated SGD ${base.toFixed(2)}`;
-    }
-  } else if (state.tripMode === 'hourly') {
-    const hrs = Number(state.hourlyDuration) || 4;
-    const rate = is4S ? 60.0 : 65.0;
-    submitFare = `Estimated SGD ${(hrs * rate).toFixed(2)}`;
-  } else if (state.tripMode === 'daily') {
-    const days = Number(state.dailyDuration) || 1;
-    const rate = is4S ? 450.0 : 500.0;
-    submitFare = `Estimated SGD ${(days * rate).toFixed(2)}`;
-  }
+  const submitVehicle = state.selectedSimpleVehicle || '4-Seater';
+  const bookingFare = Number(state.calculatedFares?.[submitVehicle]);
+  const submitFare = Number.isFinite(bookingFare) && bookingFare > 0
+    ? `Estimated SGD ${bookingFare.toFixed(2)}`
+    : 'Pending Dispatch Quote';
 
   // Submit to Backend API
   try {
@@ -2488,28 +2449,6 @@ function initFAQSection() {
   });
 }
 
-function initReviewsSection() {
-  const container = $('#reviews-container');
-  if (!container) return;
-
-  container.innerHTML = REVIEWS.map((r) => `
-    <article class="review-card">
-      <div class="flex items-center justify-between">
-        <div class="stars text-sm">${'★'.repeat(r.stars)}</div>
-        <span class="text-[0.65rem] text-stb-muted font-bold">${r.date}</span>
-      </div>
-      <p class="comment">"${r.comment}"</p>
-      <div class="flex items-center gap-3 pt-4 border-t border-stone-100 mt-auto">
-        <div class="avatar">${r.name.charAt(0)}</div>
-        <div>
-          <div class="font-bold text-sm text-stb-charcoal">${r.name}</div>
-          <div class="text-[0.7rem] text-stb-muted">${r.role} · ${r.country}</div>
-        </div>
-      </div>
-    </article>
-  `).join('');
-}
-
 // ============================================
 // MODAL CONTROLS & UTILITIES
 // ============================================
@@ -2656,7 +2595,7 @@ async function triggerFareEstimation() {
         body: JSON.stringify({
           bookingType: 'Hourly',
           hours: hrs,
-          dateTime: `${$('#input-date')?.value || ''} ${$('#input-time')?.value || ''}`
+          dateTime: `${$('#date-display-input')?.value || ''} at ${$('#time-display-input')?.value || ''}`
         })
       });
       const data = await res.json();
@@ -2703,7 +2642,7 @@ async function triggerFareEstimation() {
         body: JSON.stringify({
           bookingType: 'Daily',
           days: days,
-          dateTime: `${$('#input-date')?.value || ''} ${$('#input-time')?.value || ''}`
+          dateTime: `${$('#date-display-input')?.value || ''} at ${$('#time-display-input')?.value || ''}`
         })
       });
       const data = await res.json();
@@ -2760,7 +2699,7 @@ async function triggerFareEstimation() {
           lat: state.destCoords?.lat,
           lng: state.destCoords?.lng
         },
-        dateTime: `${$('#input-date')?.value || ''} ${$('#input-time')?.value || ''}`
+        dateTime: `${$('#date-display-input')?.value || ''} at ${$('#time-display-input')?.value || ''}`
       })
     });
 
