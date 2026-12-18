@@ -2274,21 +2274,24 @@ async function initServiceGrid() {
   try {
     const res = await fetch('/src/services.json');
     SERVICES = await res.json();
-    // If DB content blocks contain service.* entries, override SERVICES with those.
-    document.addEventListener('dynamicContentLoaded', () => {
-      const db = window.__DB_CONTENT || [];
-      const dbServices = db.filter(b => b.category === 'service');
-      if (Array.isArray(window.__DB_CONTENT)) {
-        SERVICES = dbServices.map(b => ({
-          id: b.block_key.replace(/^service\./, ''),
-          icon: b.icon || 'directions_car',
-          title: b.title || '',
-          priceSGD: (b.meta_json && b.meta_json.priceSGD) || 0
-        }));
-        renderServiceGrid();
-        initServiceCarousel();
-      }
-    });
+    // Apply authoritative admin content whether it loaded before or after services.json.
+    const applyServices = () => {
+      const db = window.__DB_CONTENT;
+      if (!Array.isArray(db)) return;
+      SERVICES = db.filter(b => b.category === 'service').map(b => ({
+        id: b.block_key.replace(/^service\./, ''),
+        icon: b.icon || 'directions_car',
+        title: b.title || '',
+        priceSGD: Number(b.meta_json?.priceSGD || 0)
+      }));
+      renderServiceGrid();
+      initServiceCarousel();
+    };
+    document.addEventListener('dynamicContentLoaded', applyServices);
+    if (Array.isArray(window.__DB_CONTENT)) {
+      applyServices();
+      return;
+    }
     renderServiceGrid();
     initServiceCarousel();
   } catch (err) {
@@ -2296,7 +2299,9 @@ async function initServiceGrid() {
   }
 }
 
+let serviceCarouselInterval = null;
 function initServiceCarousel() {
+  if (serviceCarouselInterval) clearInterval(serviceCarouselInterval);
   const grid = $('#service-grid');
   if (!grid || window.innerWidth >= 768) return; // Only on mobile/tab
 
@@ -2350,6 +2355,7 @@ function initServiceCarousel() {
   };
 
   scrollInterval = setInterval(scrollNext, 3000);
+  serviceCarouselInterval = scrollInterval;
 
   // Pause on user interaction
   grid.addEventListener('touchstart', () => isPaused = true, { passive: true });
@@ -2476,7 +2482,7 @@ function initFAQSection() {
     if (Array.isArray(window.__DB_CONTENT)) {
       // Map DB block to FAQ shape; meta_json.cat defaults to 'misc'
       window.__DB_FAQS = dbFaqs.map(b => ({
-        cat: (b.meta_json && b.meta_json.cat) || 'misc',
+        cat: (b.meta_json && b.meta_json.cat) || ({ 'faq.booking':'booking', 'faq.payment':'pricing', 'faq.cancel':'booking', 'faq.fleet':'vehicles', 'faq.flight':'airport', 'faq.childseat':'vehicles' }[b.block_key] || 'misc'),
         question: b.title,
         answer: b.body
       }));
