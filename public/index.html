@@ -326,6 +326,9 @@
       <!-- Mobile Drawer -->
       <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-stone-200 shadow-xl px-4 py-6" data-testid="mobile-menu">
         <div class="flex flex-col gap-1">
+          <a href="#booking-widget-container" class="mobile-nav-link flex items-center justify-between rounded-xl py-3 px-4 bg-stb-red text-white font-bold">
+            <span>Book transport in advance</span><span class="material-symbols-outlined">arrow_forward</span>
+          </a>
           <a href="/" class="mobile-nav-link flex items-center justify-between py-3 border-b border-stone-100 font-bold text-stb-charcoal" data-testid="mobile-nav-home">
             <span>Home</span>
             <span class="material-symbols-outlined text-stone-400">chevron_right</span>
@@ -1307,33 +1310,7 @@
         </div>
       </section>
 
-      <!-- ================= TESTIMONIALS ================= -->
-      <section id="testimonials" class="section" style="background: white;">
-        <div class="container">
-          <div class="grid lg:grid-cols-3 gap-12 lg:gap-16 items-center">
-            <div class="reveal">
-              <div class="section-eyebrow">Guest Stories</div>
-              <h2 class="section-title">What our <em>VIP</em> guests say</h2>
-              <p class="section-sub mb-8">Trusted by international tourists, corporate executives, and local families across Singapore &amp; Malaysia.</p>
-              <div class="flex items-center gap-3 mb-6">
-                <div class="font-display text-4xl text-stb-red font-medium">4.9</div>
-                <div>
-                  <div class="text-stb-gold-dark text-lg tracking-widest">★★★★★</div>
-                  <div class="text-xs text-stb-muted font-bold">Based on 2,140+ reviews</div>
-                </div>
-              </div>
-              <a href="https://g.page/r/CUCWckeTDtZ2EAI/review" target="_blank" rel="noopener noreferrer" class="btn-ghost inline-flex items-center gap-2" data-testid="google-review-cta">
-                <span class="material-symbols-outlined text-base text-stb-red">rate_review</span>
-                <span>Leave us a Google Review ↗</span>
-              </a>
-            </div>
-
-            <div class="lg:col-span-2 min-w-0">
-              <div id="reviews-container" class="flex gap-5 overflow-x-auto no-scrollbar snap-x pb-4"></div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <!-- Guest reviews and aggregate ratings are omitted until independently verified. -->
 
       <!-- ================= FAQ ================= -->
       <section id="faq" class="section" style="background: var(--stb-cream);">
