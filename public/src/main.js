@@ -2201,11 +2201,11 @@ function showVehicleSpecs(vid) {
           </div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-stb-red text-lg">payments</span>
-            <span>Min. Transfer: S$${v.minFareSGD}</span>
+            <span>Min. Transfer: ${Number(v.minFareSGD) > 0 ? `S${v.minFareSGD}` : "Confirm with dispatch"}</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-stb-red text-lg">schedule</span>
-            <span>Hourly Rate: S$${v.hourlySGD}/hr</span>
+            <span>Hourly Rate: ${Number(v.hourlySGD) > 0 ? `S${v.hourlySGD}/hr` : "Confirm with dispatch"}</span>
           </div>
         </div>
 
@@ -2287,8 +2287,8 @@ function renderFleetCards(category = 'all') {
 
         <div class="fleet-foot">
           <div class="fleet-price-block">
-            <div class="fleet-price-label">Fixed Rate</div>
-            <div class="fleet-price">${formatCurrency(v.baseFareSGD)}</div>
+            <div class="fleet-price-label">Indicative base fare</div>
+            <div class="fleet-price">${Number(v.baseFareSGD) > 0 ? formatCurrency(v.baseFareSGD) : "Quote on request"}</div>
           </div>
           <div class="flex gap-2">
             <button type="button" class="btn-ghost show-specs-btn px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-200" data-vid="${fleetText(v.id)}">
