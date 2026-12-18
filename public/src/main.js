@@ -238,41 +238,6 @@ const VEHICLES = [
 
 let SERVICES = [];
 
-const REVIEWS = [
-  {
-    name: 'Marcus & Sarah Vance',
-    country: 'Melbourne, Australia',
-    role: 'Family Vacation',
-    date: 'August 2026',
-    stars: 5,
-    comment: 'Our Alphard was pristine and waiting at Terminal 3 even though our Singapore Airlines flight was delayed by 45 minutes. Driver greeted us with a smile and cold water. Booking inquiry was confirmed via WhatsApp in minutes.',
-  },
-  {
-    name: 'David Chen',
-    country: 'Hong Kong SAR',
-    role: 'Managing Director, Horizon VC',
-    date: 'July 2026',
-    stars: 5,
-    comment: 'Booked the Mercedes S-Class for full-day corporate meetings at Marina Bay Financial Centre. Extremely punctual chauffeur, zero prepayment hassle, paid smoothly after service.',
-  },
-  {
-    name: 'Elena Rostova',
-    country: 'London, UK',
-    role: 'Couple Holiday',
-    date: 'August 2026',
-    stars: 5,
-    comment: 'Outstanding transfer service from Changi Airport to Sentosa. The WhatsApp communication was fast and responsive. No hidden surcharges whatsoever.',
-  },
-  {
-    name: 'Rajesh & Priya Patel',
-    country: 'Mumbai, India',
-    role: 'Family Group (8 Pax)',
-    date: 'July 2026',
-    stars: 5,
-    comment: 'We booked the Toyota HiAce for 8 adults with lots of luggage. The vehicle was spotless and spacious. Will definitely book again on our next trip to Singapore.',
-  },
-];
-
 const FAQS = [
   {
     cat: 'booking',
@@ -336,7 +301,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initServiceGrid();
   initDestinations();
   initFAQSection();
-  initReviewsSection();
   initModals();
   initStickyWhatsAppScroll();
   initReveal();
@@ -2483,28 +2447,6 @@ function initFAQSection() {
       render(state.faqCategory || 'all', searchInput?.value || '');
     }
   });
-}
-
-function initReviewsSection() {
-  const container = $('#reviews-container');
-  if (!container) return;
-
-  container.innerHTML = REVIEWS.map((r) => `
-    <article class="review-card">
-      <div class="flex items-center justify-between">
-        <div class="stars text-sm">${'★'.repeat(r.stars)}</div>
-        <span class="text-[0.65rem] text-stb-muted font-bold">${r.date}</span>
-      </div>
-      <p class="comment">"${r.comment}"</p>
-      <div class="flex items-center gap-3 pt-4 border-t border-stone-100 mt-auto">
-        <div class="avatar">${r.name.charAt(0)}</div>
-        <div>
-          <div class="font-bold text-sm text-stb-charcoal">${r.name}</div>
-          <div class="text-[0.7rem] text-stb-muted">${r.role} · ${r.country}</div>
-        </div>
-      </div>
-    </article>
-  `).join('');
 }
 
 // ============================================
